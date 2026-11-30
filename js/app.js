@@ -1,129 +1,242 @@
-const items = [
-  { name: 'Audit SEO Website', category: 'SEO', price: 750000, unit: 'sekali bayar', icon: '⌕', desc: 'Pemeriksaan struktur, kecepatan, kata kunci, dan peluang optimasi website.' },
-  { name: 'SEO On-Page Bulanan', category: 'SEO', price: 2500000, unit: '/bulan', icon: '↗', desc: 'Riset kata kunci dan optimasi konten serta teknis secara berkala.' },
-  { name: 'Google Ads Manajemen', category: 'Iklan', price: 1800000, unit: '/bulan', icon: '◉', desc: 'Pengelolaan kampanye Search, Shopping, dan Display dengan evaluasi rutin.' },
-  { name: 'Meta Ads Facebook & Instagram', category: 'Iklan', price: 1500000, unit: '/bulan', icon: '◎', desc: 'Kampanye awareness dan konversi, termasuk pengujian audiens dan materi iklan.' },
-  { name: 'Social Media Management', category: 'Media Sosial', price: 2200000, unit: '/bulan', icon: '◇', desc: 'Kalender konten, penjadwalan, dan pengelolaan media sosial bisnis Anda.' },
-  { name: 'Desain Feed dan Story', category: 'Konten', price: 450000, unit: '10 desain', icon: '▧', desc: 'Desain konten visual yang konsisten dengan karakter brand Anda.' },
-  { name: 'Landing Page', category: 'Website', price: 3000000, unit: 'sekali bayar', icon: '▣', desc: 'Halaman web yang dirancang untuk menjelaskan penawaran dan mendorong aksi.' },
-  { name: 'Setup GA4 dan Pixel', category: 'Analitik', price: 900000, unit: 'sekali bayar', icon: '⌁', desc: 'Pemasangan pengukuran agar performa kampanye dan konversi mudah dipahami.' }
+/* Data produk contoh. Ganti nama, nominal, dan harga sesuai toko kamu. */
+const PRODUCTS = [
+  { id: "ml-86", game: "Mobile Legends", name: "86 Diamond", price: 22000 },
+  { id: "ml-172", game: "Mobile Legends", name: "172 Diamond", price: 43000 },
+  { id: "ml-257", game: "Mobile Legends", name: "257 Diamond", price: 64000 },
+  { id: "ff-70", game: "Free Fire", name: "70 Diamond", price: 14000 },
+  { id: "ff-140", game: "Free Fire", name: "140 Diamond", price: 27000 },
+  { id: "ff-355", game: "Free Fire", name: "355 Diamond", price: 67000 },
+  { id: "pubg-60", game: "PUBG Mobile", name: "60 UC", price: 16000 },
+  { id: "pubg-325", game: "PUBG Mobile", name: "325 UC", price: 78000 },
+  { id: "pubg-660", game: "PUBG Mobile", name: "660 UC", price: 155000 },
+  { id: "gi-60", game: "Genshin Impact", name: "60 Genesis Crystal", price: 16000 },
+  { id: "gi-330", game: "Genshin Impact", name: "330 Genesis Crystal", price: 74000 },
+  { id: "gi-980", game: "Genshin Impact", name: "980 Genesis Crystal", price: 230000 },
 ];
 
-const categories = ['Semua', ...new Set(items.map(item => item.category))];
-let activeCategory = 'Semua';
-const cart = {};
-const filters = document.getElementById('filters');
-const products = document.getElementById('products');
-const money = amount => 'Rp ' + amount.toLocaleString('id-ID');
+const WA_NUMBER = "6283178940557";
+const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+const byId = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
+const cart = new Map(); // id produk -> jumlah
+let activeGame = "Semua";
+let query = "";
 
-function drawFilters() {
-  filters.innerHTML = categories.map(category => `
-    <button class="filter ${category === activeCategory ? 'active' : ''}" type="button"
-      data-category="${category}" aria-pressed="${category === activeCategory}">${category}</button>
-  `).join('');
+const $ = (id) => document.getElementById(id);
+const els = {
+  search: $("search"), filters: $("filters"), products: $("products"), empty: $("empty"),
+  openCart: $("openCart"), closeCart: $("closeCart"), cartCount: $("cartCount"),
+  drawer: $("drawer"), shade: $("shade"), cartItems: $("cartItems"), cartTotal: $("cartTotal"),
+  userId: $("userId"), serverId: $("serverId"), payment: $("payment"), formError: $("formError"),
+  checkout: $("checkout"), menuButton: $("menuButton"), navlinks: $("navlinks"), year: $("year"),
+};
+
+const el = (tag, cls, text) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+/* Filter game */
+function buildFilters() {
+  ["Semua", ...new Set(PRODUCTS.map((p) => p.game))].forEach((game) => {
+    const chip = el("button", "chip", game);
+    chip.type = "button";
+    chip.dataset.game = game;
+    chip.addEventListener("click", () => {
+      activeGame = game;
+      syncFilters();
+      renderProducts();
+    });
+    els.filters.appendChild(chip);
+  });
+  syncFilters();
 }
 
-function drawProducts() {
-  const query = document.getElementById('search').value.trim().toLowerCase();
-  const found = items.filter(item =>
-    (activeCategory === 'Semua' || item.category === activeCategory) &&
-    `${item.name} ${item.category} ${item.desc}`.toLowerCase().includes(query)
+function syncFilters() {
+  els.filters.querySelectorAll(".chip").forEach((chip) => {
+    chip.setAttribute("aria-pressed", String(chip.dataset.game === activeGame));
+  });
+}
+
+/* Katalog */
+function renderProducts() {
+  const q = query.trim().toLowerCase();
+  const list = PRODUCTS.filter((p) =>
+    (activeGame === "Semua" || p.game === activeGame) &&
+    (!q || `${p.game} ${p.name}`.toLowerCase().includes(q))
   );
 
-  products.innerHTML = found.map(item => `
-    <article class="product">
-      <span class="product-icon" aria-hidden="true">${item.icon}</span>
-      <div class="product-content">
-        <div class="product-category">${item.category}</div>
-        <h3>${item.name}</h3>
-        <p>${item.desc}</p>
-      </div>
-      <div class="product-bottom">
-        <div class="product-price">${money(item.price)}<small>${item.unit}</small></div>
-        <button class="add-button" type="button" data-add="${item.name}">Tambah <span aria-hidden="true">+</span></button>
-      </div>
-    </article>
-  `).join('');
-  document.getElementById('empty').hidden = found.length > 0;
+  els.products.replaceChildren();
+  list.forEach((p) => {
+    const btn = el("button", "button", "Tambah");
+    btn.type = "button";
+    btn.setAttribute("aria-label", `Tambah ${p.name} ${p.game} ke keranjang`);
+    btn.addEventListener("click", () => changeQty(p.id, 1));
+
+    const card = el("article", "product");
+    card.append(
+      el("span", "product-game", p.game),
+      el("h3", "product-name", p.name),
+      el("span", "product-price", rupiah.format(p.price)),
+      btn
+    );
+    els.products.appendChild(card);
+  });
+  els.empty.hidden = list.length > 0;
 }
 
-function drawCart() {
-  const entries = Object.entries(cart).filter(([, quantity]) => quantity > 0);
-  const count = entries.reduce((sum, [, quantity]) => sum + quantity, 0);
-  const total = entries.reduce((sum, [name, quantity]) =>
-    sum + items.find(item => item.name === name).price * quantity, 0);
-  document.getElementById('cartCount').textContent = count;
-  document.getElementById('cartTotal').textContent = money(total);
-  document.getElementById('cartItems').innerHTML = entries.length
-    ? entries.map(([name, quantity]) => {
-      const item = items.find(product => product.name === name);
-      return `<div class="cart-row"><span>${name} × ${quantity}</span><strong>${money(item.price * quantity)}</strong><button class="close" type="button" data-remove="${name}" aria-label="Hapus ${name}">×</button></div>`;
-    }).join('')
-    : '<p class="cart-empty">Keranjang Anda masih kosong.</p>';
-  document.getElementById('checkout').href = 'https://wa.me/6283178940557?text=' + encodeURIComponent(
-    'Halo Rexs Project, saya ingin memesan: ' +
-    entries.map(([name, quantity]) => `${name} (${quantity}x)`).join(', ') +
-    ' — Total ' + money(total)
-  );
+/* Keranjang */
+function sumCart() {
+  let total = 0;
+  cart.forEach((qty, id) => (total += qty * byId[id].price));
+  return total;
 }
 
-function toggleCart(open) {
-  const drawer = document.getElementById('drawer');
-  drawer.classList.toggle('open', open);
-  document.getElementById('shade').classList.toggle('open', open);
-  drawer.setAttribute('aria-hidden', String(!open));
-  document.body.style.overflow = open ? 'hidden' : '';
-  if (open) document.getElementById('closeCart').focus();
+function changeQty(id, delta) {
+  const next = (cart.get(id) || 0) + delta;
+  if (next <= 0) cart.delete(id);
+  else cart.set(id, next);
+  renderCart();
 }
 
-filters.addEventListener('click', event => {
-  const button = event.target.closest('[data-category]');
-  if (!button) return;
-  activeCategory = button.dataset.category;
-  drawFilters();
-  drawProducts();
+function renderCart() {
+  let count = 0;
+  cart.forEach((qty) => (count += qty));
+  els.cartCount.textContent = count;
+  els.cartItems.replaceChildren();
+
+  if (!cart.size) {
+    els.cartItems.appendChild(el("p", "cart-empty", "Keranjang masih kosong. Pilih nominal dulu."));
+  }
+
+  cart.forEach((qty, id) => {
+    const p = byId[id];
+
+    const minus = el("button", "", "−");
+    minus.type = "button";
+    minus.setAttribute("aria-label", `Kurangi ${p.name}`);
+    minus.addEventListener("click", () => changeQty(id, -1));
+
+    const plus = el("button", "", "+");
+    plus.type = "button";
+    plus.setAttribute("aria-label", `Tambah ${p.name}`);
+    plus.addEventListener("click", () => changeQty(id, 1));
+
+    const info = el("div");
+    info.append(el("strong", "", `${p.game} · ${p.name}`), el("small", "", rupiah.format(p.price)));
+
+    const qtyBox = el("div", "qty");
+    qtyBox.append(minus, el("span", "", String(qty)), plus);
+
+    const row = el("div", "cart-item");
+    row.append(info, qtyBox);
+    els.cartItems.appendChild(row);
+  });
+
+  els.cartTotal.textContent = rupiah.format(sumCart());
+  els.checkout.disabled = cart.size === 0;
+}
+
+/* Kirim pesanan ke WhatsApp admin */
+function showError(msg) {
+  els.formError.textContent = msg;
+  els.formError.hidden = !msg;
+}
+
+function checkout() {
+  const userId = els.userId.value.trim();
+  const serverId = els.serverId.value.trim();
+
+  if (!userId) {
+    showError("Isi User ID game dulu.");
+    els.userId.focus();
+    return;
+  }
+
+  const lines = ["Halo Admin Rexs Store, saya mau top up:", ""];
+  cart.forEach((qty, id) => {
+    const p = byId[id];
+    lines.push(`- ${p.game} ${p.name} x${qty} (${rupiah.format(p.price * qty)})`);
+  });
+  lines.push("", `Total: ${rupiah.format(sumCart())}`, `User ID: ${userId}`);
+  if (serverId) lines.push(`Server ID: ${serverId}`);
+  lines.push(`Pembayaran: ${els.payment.value}`);
+
+  showError("");
+  window.open(`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener");
+}
+
+/* Drawer keranjang */
+function openCart() {
+  els.drawer.classList.add("open");
+  els.drawer.setAttribute("aria-hidden", "false");
+  els.shade.classList.add("open");
+  els.closeCart.focus();
+}
+
+function closeCart() {
+  els.drawer.classList.remove("open");
+  els.drawer.setAttribute("aria-hidden", "true");
+  els.shade.classList.remove("open");
+  els.openCart.focus();
+}
+
+/* Banner iklan otomatis */
+const slides = [...document.querySelectorAll("[data-slide]")];
+const dots = [...document.querySelectorAll(".ad-dots button")];
+const ad = document.querySelector(".ad");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let current = 0;
+let timer = null;
+
+function showSlide(index) {
+  current = index;
+  slides.forEach((s, i) => (s.hidden = i !== index));
+  dots.forEach((d, i) => d.setAttribute("aria-current", String(i === index)));
+}
+
+function startRotation() {
+  clearInterval(timer);
+  if (!reduceMotion) {
+    timer = setInterval(() => showSlide((current + 1) % slides.length), 5000);
+  }
+}
+
+dots.forEach((dot, i) => dot.addEventListener("click", () => { showSlide(i); startRotation(); }));
+ad.addEventListener("mouseenter", () => clearInterval(timer));
+ad.addEventListener("mouseleave", startRotation);
+
+/* Menu mobile */
+els.menuButton.addEventListener("click", () => {
+  const open = els.navlinks.classList.toggle("open");
+  els.menuButton.setAttribute("aria-expanded", String(open));
+});
+els.navlinks.querySelectorAll("a").forEach((link) =>
+  link.addEventListener("click", () => {
+    els.navlinks.classList.remove("open");
+    els.menuButton.setAttribute("aria-expanded", "false");
+  })
+);
+
+/* Event */
+els.search.addEventListener("input", () => {
+  query = els.search.value;
+  renderProducts();
+});
+els.openCart.addEventListener("click", openCart);
+els.closeCart.addEventListener("click", closeCart);
+els.shade.addEventListener("click", closeCart);
+els.checkout.addEventListener("click", checkout);
+els.userId.addEventListener("input", () => showError(""));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && els.drawer.classList.contains("open")) closeCart();
 });
 
-products.addEventListener('click', event => {
-  const button = event.target.closest('[data-add]');
-  if (!button) return;
-  cart[button.dataset.add] = (cart[button.dataset.add] || 0) + 1;
-  drawCart();
-  button.innerHTML = 'Ditambahkan ✓';
-  setTimeout(() => {
-    if (button.isConnected) button.innerHTML = 'Tambah <span aria-hidden="true">+</span>';
-  }, 1100);
-});
-
-document.getElementById('search').addEventListener('input', drawProducts);
-document.getElementById('cartItems').addEventListener('click', event => {
-  const button = event.target.closest('[data-remove]');
-  if (!button) return;
-  delete cart[button.dataset.remove];
-  drawCart();
-});
-document.getElementById('openCart').addEventListener('click', () => toggleCart(true));
-document.getElementById('closeCart').addEventListener('click', () => toggleCart(false));
-document.getElementById('shade').addEventListener('click', () => toggleCart(false));
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') toggleCart(false);
-});
-
-const menuButton = document.getElementById('menuButton');
-const navlinks = document.getElementById('navlinks');
-menuButton.addEventListener('click', () => {
-  const open = navlinks.classList.toggle('open');
-  menuButton.setAttribute('aria-expanded', String(open));
-  menuButton.setAttribute('aria-label', open ? 'Tutup menu' : 'Buka menu');
-});
-navlinks.addEventListener('click', event => {
-  if (!event.target.closest('a')) return;
-  navlinks.classList.remove('open');
-  menuButton.setAttribute('aria-expanded', 'false');
-  menuButton.setAttribute('aria-label', 'Buka menu');
-});
-
-document.getElementById('year').textContent = new Date().getFullYear();
-drawFilters();
-drawProducts();
-drawCart();
+/* Mulai */
+els.year.textContent = new Date().getFullYear();
+buildFilters();
+renderProducts();
+renderCart();
+showSlide(0);
+startRotation();
